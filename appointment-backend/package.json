@@ -1,0 +1,24 @@
+{
+  "name": "appointment-backend",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.14.0",
+    "natural": "^8.0.1",
+    "node-cron": "^3.0.3",
+    "nodemailer": "^6.10.0",
+    "sequelize": "^6.37.5",
+    "stripe": "^18.0.0"
+  }
+}
