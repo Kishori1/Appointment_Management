@@ -1,80 +1,111 @@
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-const db = require('../db');
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const config = require("../config/env");
+const User = require("../models/User");
+const Doctor = require("../models/Doctor");
+const { safeCompare } = require("../utils/crypto");
+const { AppError, asyncHandler } = require("../middleware/errorHandler");
 
-const JWT_SECRET = 'your_jwt_secret_key';
-const ADMIN_SECRET_KEY = "YOUR_SECRET_KEY";
+const signup = asyncHandler(async (req, res) => {
+  const {
+    name,
+    email,
+    password,
+    role,
+    adminSecret,
+    doctorInviteSecret,
+    specialty,
+    experience,
+    consultationFee,
+  } = req.body;
+  const normalizedEmail = email.trim().toLowerCase();
 
-const signup = (req, res) => {
-  const { name, email, password, role, adminSecret } = req.body;
-
-  if (!name || !email || !password || !role) {
-    return res.status(400).json({ error: "All fields are required" });
-  }
-
-  if (!["admin", "user"].includes(role)) {
-    return res.status(400).json({ error: "Invalid role selected" });
-  }
-
-  if (role === "admin" && adminSecret !== ADMIN_SECRET_KEY) {
-    return res.status(403).json({ error: "Unauthorized to create an admin account" });
-  }
-
-  db.query("SELECT * FROM users WHERE email = ?", [email], (err, results) => {
-    if (err) return res.status(500).json({ error: "Database error" });
-    if (results.length > 0) return res.status(400).json({ error: "Email already exists" });
-
-    bcrypt.hash(password, 10, (err, hashedPassword) => {
-      if (err) return res.status(500).json({ error: "Failed to hash password" });
-
-      db.query(
-        "INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)",
-        [name, email, hashedPassword, role],
-        (err, result) => {
-          if (err) return res.status(500).json({ error: "Failed to create user" });
-
-          res.status(201).json({ message: "User created successfully", role });
-        }
-      );
-    });
-  });
-};
-
-const signin = (req, res) => {
-  const { email, password, role } = req.body;
-
-  if (!email || !password || !role) {
-    return res.status(400).json({ error: 'All fields are required' });
-  }
-
-  db.query('SELECT * FROM users WHERE email = ?', [email], (err, results) => {
-    if (err) return res.status(500).json({ error: 'Database error' });
-
-    if (results.length === 0) return res.status(400).json({ error: 'User not found' });
-
-    const user = results[0];
-
-    if (user.role.toLowerCase() !== role.toLowerCase()) {
-      return res.status(403).json({ error: `Unauthorized! You are registered as ${user.role}` });
+  if (role === "admin") {
+    if (!config.adminSecretKey || !safeCompare(adminSecret, config.adminSecretKey)) {
+      throw new AppError("Unauthorized to create an admin account", 403);
     }
+  }
 
-    bcrypt.compare(password, user.password, (err, isMatch) => {
-      if (err) return res.status(500).json({ error: 'Error verifying password' });
+  if (role === "doctor") {
+    if (!config.doctorInviteSecret || !safeCompare(doctorInviteSecret, config.doctorInviteSecret)) {
+      throw new AppError(
+        "Doctor registration requires a valid invitation key or admin creation",
+        403
+      );
+    }
+  }
 
-      if (!isMatch) return res.status(400).json({ error: 'Invalid password' });
+  const existing = await User.findByEmail(normalizedEmail);
+  if (existing) {
+    throw new AppError("Email already exists", 409);
+  }
 
-      const token = jwt.sign({ id: user.id, role: user.role, email: user.email}, JWT_SECRET, { expiresIn: '1h' });
-
-      res.status(200).json({
-        message: 'Sign-in successful!',
-        token,
-        id: user.id,
-        role: user.role,
-        name: user.name, // Send the user's name
-        email: user.email, // Send the user's email
-      });
-    });
+  const hashedPassword = await bcrypt.hash(password, 10);
+  const user = await User.create({
+    name: name.trim(),
+    email: normalizedEmail,
+    password: hashedPassword,
+    role,
   });
-};
 
-module.exports = { signup, signin };
+  let doctorProfile = null;
+  if (role === "doctor") {
+    doctorProfile = await Doctor.create({
+      userId: user.id,
+      name: user.name,
+      specialty: specialty?.trim() || "General Physician",
+      experience: experience?.trim() || "5+ years",
+      consultationFee: Number(consultationFee) > 0 ? Number(consultationFee) : 2000,
+    });
+  }
+
+  res.status(201).json({
+    message: "User created successfully",
+    user: { id: user.id, name: user.name, email: user.email, role: user.role },
+    doctor: doctorProfile,
+  });
+});
+
+const signin = asyncHandler(async (req, res) => {
+  const { email, password, role } = req.body;
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const user = await User.findByEmail(normalizedEmail);
+  if (!user) {
+    throw new AppError("User not found", 400);
+  }
+
+  if (user.role.toLowerCase() !== role.toLowerCase()) {
+    throw new AppError(`Unauthorized! You are registered as ${user.role}`, 403);
+  }
+
+  const isMatch = await bcrypt.compare(password, user.password);
+  if (!isMatch) {
+    throw new AppError("Invalid password", 400);
+  }
+
+  const token = jwt.sign(
+    { id: user.id, role: user.role, email: user.email },
+    config.jwt.secret,
+    { expiresIn: config.jwt.expiresIn }
+  );
+
+  res.status(200).json({
+    message: "Sign-in successful!",
+    token,
+    id: user.id,
+    role: user.role,
+    name: user.name,
+    email: user.email,
+  });
+});
+
+const getMe = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    throw new AppError("User not found", 404);
+  }
+  res.json(user);
+});
+
+module.exports = { signup, signin, getMe };

@@ -1,28 +1,48 @@
 const nodemailer = require("nodemailer");
+const config = require("../config/env");
 
-// Email Credentials Hardcoded
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: "kb2526172001@gmail.com",     
-    pass: "xqbr ldxe ishh tnwo",      
-  },
-});
+let transporter = null;
 
+const getTransporter = () => {
+  if (!config.email.user || !config.email.pass) {
+    return null;
+  }
 
-const sendEmailReminder = async (email, name, date, time) => {
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: config.email.user,
+        pass: config.email.pass,
+      },
+    });
+  }
+
+  return transporter;
+};
+
+const sendEmailReminder = async (email, name, date, time, doctorName = "") => {
+  const mailer = getTransporter();
+  if (!mailer) {
+    console.warn("Skipping email reminder: EMAIL_USER / EMAIL_PASS not configured.");
+    return false;
+  }
+
+  const doctorLine = doctorName ? ` with ${doctorName}` : "";
+  const mailOptions = {
+    from: config.email.user,
+    to: email,
+    subject: "Appointment Reminder",
+    text: `Hello ${name},\n\nThis is a reminder for your appointment${doctorLine} on ${date} at ${time}.\n\nThank you!`,
+  };
+
   try {
-    const mailOptions = {
-      from: "kb2526172001@gmail.com",   
-      to: email,
-      subject: "Appointment Reminder",
-      text: `Hello ${name},\n\nThis is a reminder for your appointment on ${date} at ${time}.\n\nThank you!`,
-    };
-
-    await transporter.sendMail(mailOptions);
+    await mailer.sendMail(mailOptions);
     console.log(`Reminder email sent to ${email}`);
+    return true;
   } catch (error) {
-    console.error("Error sending email:", error);
+    console.error("Error sending reminder email:", error.message);
+    return false;
   }
 };
 

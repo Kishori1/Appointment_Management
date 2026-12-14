@@ -1,67 +1,77 @@
 import React, { useState } from "react";
 import { CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
+import api from "../api/client";
 
-const CheckoutForm = ({ amount, appointmentId, userId }) => {
+const CheckoutForm = ({ amount, appointmentId, onSuccess }) => {
   const stripe = useStripe();
   const elements = useElements();
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState({ type: "", message: "" });
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setStatus("");
+    setStatus({ type: "", message: "" });
 
-    if (!stripe || !elements) return;
+    if (!stripe || !elements) {
+      setStatus({ type: "error", message: "Stripe publishable key is not configured yet." });
+      return;
+    }
 
+    setSubmitting(true);
     try {
-      // ✅ Step 1: Create payment intent
-      const res = await fetch("http://localhost:5000/api/payments/create-payment-intent", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount, appointmentId }) // 🔥 Do not send userId here
+      const { data } = await api.post("/payments/create-payment-intent", {
+        appointmentId,
       });
 
-      const data = await res.json();
-
-      if (!res.ok) throw new Error(data.error || "Failed to create payment intent");
-
-      const { clientSecret } = data;
-
-      // ✅ Step 2: Confirm payment
-      const result = await stripe.confirmCardPayment(clientSecret, {
+      const result = await stripe.confirmCardPayment(data.clientSecret, {
         payment_method: {
           card: elements.getElement(CardElement),
-        }
+        },
       });
 
       if (result.error) {
-        setStatus("Payment failed: " + result.error.message);
+        setStatus({ type: "error", message: `Payment failed: ${result.error.message}` });
       } else if (result.paymentIntent.status === "succeeded") {
-        setStatus("Payment successful!");
-
-        // ✅ Step 3: Save payment to backend
-        await fetch("http://localhost:5000/api/payments/save-payment", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId,
-            appointmentId,
-            stripePaymentId: result.paymentIntent.id,
-            amount,
-            status: result.paymentIntent.status
-          })
+        await api.post("/payments/save-payment", {
+          appointmentId,
+          stripePaymentId: result.paymentIntent.id,
         });
+        setStatus({ type: "success", message: "Payment successful!" });
+        if (onSuccess) onSuccess();
       }
     } catch (err) {
-      console.error("Payment Error:", err);
-      setStatus("Payment failed: " + err.message);
+      setStatus({
+        type: "error",
+        message: `Payment failed: ${err.response?.data?.error || err.message}`,
+      });
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} style={{ maxWidth: "400px", margin: "0 auto" }}>
-      <CardElement />
-      <button type="submit" disabled={!stripe}>Pay ${amount / 100}</button>
-      {status && <p>{status}</p>}
+    <form onSubmit={handleSubmit} style={{ maxWidth: 440 }}>
+      <div
+        style={{
+          padding: 14,
+          border: "1px solid var(--border)",
+          borderRadius: "var(--radius-sm)",
+          marginBottom: 14,
+          background: "#fff",
+        }}
+      >
+        <CardElement />
+      </div>
+
+      {status.message && (
+        <div className={`alert ${status.type === "error" ? "alert-error" : "alert-success"}`}>
+          {status.message}
+        </div>
+      )}
+
+      <button type="submit" className="btn btn-primary" disabled={!stripe || submitting}>
+        {submitting ? "Processing..." : `Pay $${(amount / 100).toFixed(2)}`}
+      </button>
     </form>
   );
 };

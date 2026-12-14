@@ -1,110 +1,99 @@
-import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+import React, { useEffect, useState } from "react";
+import { FileText, History } from "lucide-react";
+import api from "../api/client";
+
+const badgeClass = (status) => `badge badge-${(status || "pending").toLowerCase()}`;
 
 const AppointmentHistory = () => {
   const [appointments, setAppointments] = useState([]);
-  const userEmail = localStorage.getItem("email");
-  //localStorage.setItem("userEmail", "kishori.bhamare.r@gmail.com");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchAppointments = async () => {
       try {
-        const response = await axios.get("http://localhost:5000/api/appointments");
-        
-        // Debug Logging
-        console.log("✅ All Appointments from API:", response.data);
-        console.log("📧 userEmail from localStorage:", userEmail);
-
-        // Filter based on email comparison (case-insensitive)
-        const userAppointments = response.data.filter(
-          (appt) => appt.email?.toLowerCase() === userEmail?.toLowerCase()
-        );
-
-        console.log("🔍 Filtered Appointments for user:", userAppointments);
-
-        setAppointments(userAppointments);
+        const response = await api.get("/appointments/my");
+        setAppointments(response.data);
       } catch (error) {
         console.error("Error fetching appointments:", error);
+      } finally {
+        setLoading(false);
       }
     };
 
     fetchAppointments();
-  }, [userEmail]);
+  }, []);
 
   return (
-    <div className="p-4">
-      <h2 className="text-xl font-bold mb-4">My Appointment History</h2>
-      {appointments.length === 0 ? (
-        <p>No appointments found.</p>
+    <div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Visit History & Prescriptions</h1>
+          <p className="page-subtitle">Review past consultations, clinical notes, and prescriptions.</p>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="card">Loading your appointment history...</div>
+      ) : appointments.length === 0 ? (
+        <div className="card">
+          <p style={{ margin: 0, color: "var(--text-soft)" }}>No appointments found.</p>
+        </div>
       ) : (
-        <ul className="space-y-4">
-          {appointments.map((appt) => (
-            <li key={appt.id} className="border p-4 rounded shadow">
-              <p><strong>Date:</strong> {new Date(appt.date).toLocaleDateString()}</p>
-              <p><strong>Time:</strong> {appt.time}</p>
-              <p><strong>Doctor:</strong> {appt.doctor_name || "N/A"}</p>
-              <p><strong>Status:</strong> {appt.status}</p>
-            </li>
-          ))}
-        </ul>
+        appointments.map((appt) => (
+          <div key={appt.id} className="card">
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 12,
+                marginBottom: 12,
+              }}
+            >
+              <div>
+                <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
+                  <History size={18} color="var(--primary)" /> {appt.doctor_name || "Specialist"}
+                </h3>
+                <p style={{ margin: "4px 0 0", color: "var(--text-soft)", fontSize: "0.9rem" }}>
+                  {appt.date} at {appt.time}
+                </p>
+              </div>
+              <div className="actions-row">
+                <span className={badgeClass(appt.status)}>{appt.status}</span>
+                <span className={badgeClass(appt.payment_status || "unpaid")}>
+                  {appt.payment_status || "unpaid"}
+                </span>
+              </div>
+            </div>
+
+            {(appt.consultation_notes || appt.prescription) && (
+              <div
+                style={{
+                  background: "var(--surface-subtle)",
+                  borderRadius: "var(--radius-sm)",
+                  padding: 14,
+                  marginTop: 10,
+                }}
+              >
+                {appt.consultation_notes && (
+                  <p style={{ margin: "0 0 8px", fontSize: "0.9rem" }}>
+                    <FileText size={14} style={{ marginRight: 6 }} />
+                    <strong>Doctor Notes:</strong> {appt.consultation_notes}
+                  </p>
+                )}
+                {appt.prescription && (
+                  <p style={{ margin: 0, fontSize: "0.9rem" }}>
+                    <strong>Prescription:</strong> {appt.prescription}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        ))
       )}
     </div>
   );
 };
 
 export default AppointmentHistory;
-
-
-
-
-
-// import React, { useEffect, useState } from 'react';
-// import axios from 'axios';
-
-// const AppointmentHistory = () => {
-//   const [appointments, setAppointments] = useState([]);
-
-//   useEffect(() => {
-//     const fetchAppointments = async () => {
-//       try {
-//         const token = localStorage.getItem('token'); // Retrieve JWT token from localStorage
-//         if (!token) {
-//           console.error('No token found.');
-//           return;
-//         }
-//         // Send GET request to fetch user-specific appointments
-//         const response = await axios.get('/api/appointments/user', {
-//           headers: {
-//             Authorization: `Bearer ${token}`,
-//           },
-//         });
-//         setAppointments(response.data);
-//       } catch (error) {
-//         console.error('Error fetching appointments:', error);
-//       }
-//     };
-
-//     fetchAppointments();
-//   }, []);
-
-//   return (
-//     <div className="p-4">
-//       <h2 className="text-xl font-bold mb-4">My Appointment History</h2>
-//       {appointments.length === 0 ? (
-//         <p>No appointments found.</p>
-//       ) : (
-//         <ul className="space-y-4">
-//           {appointments.map((appt) => (
-//             <li key={appt.id} className="border p-4 rounded shadow">
-//               <p><strong>Date:</strong> {new Date(appt.appointment_date).toLocaleString()}</p>
-//               <p><strong>Doctor:</strong> {appt.doctor_name}</p>
-//               <p><strong>Status:</strong> {appt.status}</p>
-//             </li>
-//           ))}
-//         </ul>
-//       )}
-//     </div>
-//   );
-// };
-
-// export default AppointmentHistory;

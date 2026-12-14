@@ -1,34 +1,45 @@
-const db = require("../db");
+const { query } = require("../config/database");
 
 const User = {
-  createTable: () => {
-    const query = `
-      CREATE TABLE IF NOT EXISTS Users (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        username VARCHAR(255) NOT NULL,
-        createdAt DATETIME DEFAULT CURRENT_TIMESTAMP
-      )
-    `;
-    db.query(query, (err, result) => {
-      if (err) console.error("Error creating Users table:", err);
-      else console.log("Users table is ready");
-    });
+  findByEmail: async (email) => {
+    const { rows } = await query(
+      "SELECT id, name, email, password, role, phone, dob, gender, address FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1",
+      [email]
+    );
+    return rows[0] || null;
   },
 
-  addUser: (name, callback) => {
-    const query = `INSERT INTO users (username) VALUES (?)`;
-    db.query(query, [name], (err, result) => {
-      if (err) return callback(err, null);
-      callback(null, result);
-    });
+  findById: async (id) => {
+    const { rows } = await query(
+      "SELECT id, name, email, role, phone, dob, gender, address, created_at FROM users WHERE id = $1 LIMIT 1",
+      [id]
+    );
+    return rows[0] || null;
   },
 
-  getUserById: (id, callback) => {
-    const query = `SELECT * FROM users WHERE id = ?`;
-    db.query(query, [id], (err, result) => {
-      if (err) return callback(err, null);
-      callback(null, result[0]);
-    });
+  findAllPublic: async () => {
+    const { rows } = await query(
+      "SELECT id, name, email, role, phone, dob, gender, address, created_at FROM users ORDER BY id DESC"
+    );
+    return rows;
+  },
+
+  create: async ({ name, email, password, role }) => {
+    const { rows } = await query(
+      "INSERT INTO users (name, email, password, role) VALUES ($1, $2, $3, $4) RETURNING id, name, email, role",
+      [name, email, password, role]
+    );
+    return rows[0];
+  },
+
+  updateProfile: async (id, { name, email, phone, dob, gender, address }) => {
+    const result = await query(
+      `UPDATE users
+       SET name = $1, email = $2, phone = $3, dob = $4, gender = $5, address = $6
+       WHERE id = $7`,
+      [name, email, phone, dob, gender, address, id]
+    );
+    return result.rowCount > 0;
   },
 };
 

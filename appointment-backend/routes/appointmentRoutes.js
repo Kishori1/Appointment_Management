@@ -1,110 +1,34 @@
 const express = require("express");
+const verifyToken = require("../middleware/verifyToken");
+const requireRole = require("../middleware/requireRole");
+const {
+  validateIntParam,
+  validateCreateAppointment,
+  validateRescheduleAppointment,
+  validateStatusUpdate,
+} = require("../validators/validateRequest");
 const {
   getAllAppointments,
   updateAppointmentStatus,
   getAppointments,
+  getMyAppointments,
   createAppointment,
   rescheduleAppointment,
-  // getUserAppointments,
-  cancelAppointment
+  cancelAppointment,
 } = require("../controllers/appointmentController");
 
 const router = express.Router();
 
-// Appointment Routes
-router.get("/", getAppointments); 
-router.get("/all", getAllAppointments); 
-router.post("/", createAppointment); 
-router.put("/:id/status", updateAppointmentStatus); 
+router.use(verifyToken);
 
-
-router.put("/:id/reschedule", rescheduleAppointment);
-router.put("/:id/cancel", cancelAppointment);
-//router.get("/history/:userId", getUserAppointments); // ✅ New route
-// router.get('/', getUserAppointments);
+router.get("/", getAppointments);
+router.get("/my", getMyAppointments);
 router.get("/filtered", getAppointments);
+router.get("/all", requireRole("admin"), getAllAppointments);
+
+router.post("/", validateCreateAppointment, createAppointment);
+router.put("/:id/status", validateIntParam("id"), requireRole("admin"), validateStatusUpdate, updateAppointmentStatus);
+router.put("/:id/reschedule", validateIntParam("id"), validateRescheduleAppointment, rescheduleAppointment);
+router.put("/:id/cancel", validateIntParam("id"), cancelAppointment);
 
 module.exports = router;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// const express = require("express");
-// const {
-//   getAllAppointments,
-//   updateAppointmentStatus,
-//   getAppointments,
-//   createAppointment,
-//   rescheduleAppointment,
-//   getUserAppointments,
-//   cancelAppointment
-// } = require("../controllers/appointmentController");
-
-// const router = express.Router();
-
-// // Route to get all appointments (admin)
-// router.get("/all", getAllAppointments);
-// router.get("/", getAppointments); 
-// // Route to get appointments for logged-in user
-// router.get('/appointments/user', getUserAppointments); // ✅ Changed from '/' to '/user'
-
-// // Route to get filtered appointments
-// router.get("/filtered", getAppointments);  // ✅ Already distinct
-
-// // Create appointment
-// router.post("/", createAppointment);
-
-// // Update appointment status
-// router.put("/:id/status", updateAppointmentStatus);
-
-// // Reschedule appointment
-// router.put("/:id/reschedule", rescheduleAppointment);
-
-// // Cancel appointment
-// router.put("/:id/cancel", cancelAppointment);
-
-// module.exports = router;

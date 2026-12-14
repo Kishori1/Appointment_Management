@@ -1,23 +1,25 @@
+const Appointment = require("../models/Appointment");
+const { AppError, asyncHandler } = require("../middleware/errorHandler");
 
+const getAllAppointments = asyncHandler(async (req, res) => {
+  const appointments = await Appointment.findAll(req.query);
+  res.json(appointments);
+});
 
-// Fetch all appointments (Admin)
-exports.getAllAppointments = async (req, res) => {
-  try {
-    const appointments = await Appointment.findAll();
-    res.json(appointments);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch appointments' });
-  }
-};
-
-// Update appointment status (Admin)
-exports.updateAppointmentStatus = async (req, res) => {
+const updateAppointmentStatus = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
-  try {
-    await Appointment.update({ status }, { where: { id } });
-    res.json({ message: 'Appointment status updated' });
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to update appointment status' });
+
+  const existing = await Appointment.findById(id);
+  if (!existing) {
+    throw new AppError("Appointment not found", 404);
   }
+
+  await Appointment.updateStatus(id, status);
+  res.json({ message: "Appointment status updated" });
+});
+
+module.exports = {
+  getAllAppointments,
+  updateAppointmentStatus,
 };

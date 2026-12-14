@@ -1,107 +1,7 @@
-// // src/components/Profile.js
-// import React, { useEffect, useState } from "react";
-// import axios from "axios";
-// import profileIcon from "../image.png"; // update your path if needed
-
-// const Profile = () => {
-//   const [userData, setUserData] = useState({
-//     name: "",
-//     email: "",
-//     phone: "",
-//     dob: "",
-//     gender: "",
-//     address: "",
-//   });
-
-//   const [editing, setEditing] = useState(false);
-//   const userId = localStorage.getItem("id"); // ✅ Make sure you store this on login
-//   console.log("User ID from localStorage:", userId);
-//   useEffect(() => {
-//     const fetchProfile = async () => {
-//       try {
-//         const res = await axios.get(`http://localhost:5000/api/user/profile?id=${userId}`);
-//         setUserData(res.data);
-//       } catch (err) {
-//         console.error("Failed to fetch profile:", err);
-//       }
-//     };
-
-//     fetchProfile();
-//   }, [userId]);
-
-//   const handleChange = (e) => {
-//     setUserData((prev) => ({
-//       ...prev,
-//       [e.target.name]: e.target.value
-//     }));
-//   };
-
-//   // const handleSave = async () => {
-//   //   try {
-//   //     await axios.put("http://localhost:5000/api/user/profile", {
-//   //       ...userData,
-//   //       userId
-//   //     });
-//   //     setEditing(false);
-//   //     alert("Profile updated!");
-//   //   } catch (err) {
-//   //     console.error("Failed to update profile:", err);
-//   //   }
-//   // };
-//   const handleSave = async () => {
-//     try {
-//       const token = localStorage.getItem("token");
-//       await axios.put("http://localhost:5000/api/user/profile", userData, {
-//         headers: {
-//           Authorization: `Bearer ${token}`,
-//         },
-//       });
-//       setEditing(false);
-//       alert("Profile updated successfully!");
-//     } catch (error) {
-//       console.error("Error updating profile:", error);
-//       alert("Error saving changes.");
-//     }
-//   };
-
-//   return (
-//     <div className="profile-container" style={{ maxWidth: "600px", margin: "auto" }}>
-//       <h2>My Profile</h2>
-//       <div className="profile-card" style={{ padding: "20px", border: "1px solid #ccc", borderRadius: "10px" }}>
-//         <img src={profileIcon} alt="Profile" style={{ width: "100px", borderRadius: "50%" }} />
-
-//         {["name", "email", "phone", "dob", "gender", "address"].map((field) => (
-//           <div key={field} style={{ marginTop: "10px" }}>
-//             <label><strong>{field.charAt(0).toUpperCase() + field.slice(1)}:</strong></label>
-//             {editing ? (
-//               <input
-//                 type="text"
-//                 name={field}
-//                 value={userData[field] || ""}
-//                 onChange={handleChange}
-//                 style={{ width: "100%", padding: "6px", marginTop: "4px" }}
-//               />
-//             ) : (
-//               <p>{userData[field] || "—"}</p>
-//             )}
-//           </div>
-//         ))}
-
-//         {editing ? (
-//           <button onClick={handleSave} style={{ marginTop: "15px" }}>Save</button>
-//         ) : (
-//           <button onClick={() => setEditing(true)} style={{ marginTop: "15px" }}>Edit</button>
-//         )}
-//       </div>
-//     </div>
-//   );
-// };
-
-// export default Profile;
-// src/components/Profile.js
 import React, { useEffect, useState } from "react";
-import axios from "axios";
-import profileIcon from "../image.png"; // update your path if needed
+import { Save, User } from "lucide-react";
+import api from "../api/client";
+import profileIcon from "../image.png";
 
 const Profile = () => {
   const [userData, setUserData] = useState({
@@ -112,15 +12,13 @@ const Profile = () => {
     gender: "",
     address: "",
   });
-
   const [editing, setEditing] = useState(false);
-  const userId = localStorage.getItem("id"); // ✅ Make sure you store this on login
-  console.log("User ID from localStorage:", userId);
+  const [feedback, setFeedback] = useState({ type: "", message: "" });
 
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const res = await axios.get(`http://localhost:5000/api/user/profile?id=${userId}`);
+        const res = await api.get("/user/profile");
         setUserData(res.data);
       } catch (err) {
         console.error("Failed to fetch profile:", err);
@@ -128,61 +26,168 @@ const Profile = () => {
     };
 
     fetchProfile();
-  }, [userId]);
+  }, []);
 
   const handleChange = (e) => {
     setUserData((prev) => ({
       ...prev,
-      [e.target.name]: e.target.value
+      [e.target.name]: e.target.value,
     }));
   };
 
-  const handleSave = async () => {
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setFeedback({ type: "", message: "" });
     try {
-      const token = localStorage.getItem("token");
-      await axios.put(
-        `http://localhost:5000/api/user/profile?id=${userId}`,
-        userData,{
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      await api.put("/user/profile", userData);
       setEditing(false);
-      alert("Profile updated successfully!");
+      if (userData.name) {
+        localStorage.setItem("userName", userData.name);
+      }
+      setFeedback({ type: "success", message: "Profile updated successfully!" });
     } catch (error) {
-      console.error("Error updating profile:", error);
-      alert("Error saving changes.");
+      setFeedback({
+        type: "error",
+        message: error.response?.data?.error || "Error saving changes.",
+      });
     }
   };
 
   return (
-    <div className="profile-container" style={{ maxWidth: "600px", margin: "auto" }}>
-      <h2>My Profile</h2>
-      <div className="profile-card" style={{ padding: "20px", border: "1px solid #ccc", borderRadius: "10px" }}>
-        <img src={profileIcon} alt="Profile" style={{ width: "100px", borderRadius: "50%" }} />
-
-        {["name", "email", "phone", "dob", "gender", "address"].map((field) => (
-          <div key={field} style={{ marginTop: "10px" }}>
-            <label><strong>{field.charAt(0).toUpperCase() + field.slice(1)}:</strong></label>
-            {editing ? (
-              <input
-                type="text"
-                name={field}
-                value={userData[field] || ""}
-                onChange={handleChange}
-                style={{ width: "100%", padding: "6px", marginTop: "4px" }}
-              />
-            ) : (
-              <p>{userData[field] || "—"}</p>
-            )}
-          </div>
-        ))}
-
-        {editing ? (
-          <button onClick={handleSave} style={{ marginTop: "15px" }}>Save</button>
-        ) : (
-          <button onClick={() => setEditing(true)} style={{ marginTop: "15px" }}>Edit</button>
+    <div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Patient Profile</h1>
+          <p className="page-subtitle">Keep your contact and medical demographic details current.</p>
+        </div>
+        {!editing && (
+          <button className="btn btn-primary" onClick={() => setEditing(true)}>
+            <User size={16} /> Edit Profile
+          </button>
         )}
+      </div>
+
+      {feedback.message && (
+        <div className={`alert ${feedback.type === "error" ? "alert-error" : "alert-success"}`}>
+          {feedback.message}
+        </div>
+      )}
+
+      <div className="card">
+        <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 24 }}>
+          <img
+            src={profileIcon}
+            alt="Profile"
+            style={{ width: 72, height: 72, borderRadius: "50%", border: "2px solid var(--primary-soft)" }}
+          />
+          <div>
+            <h3 style={{ margin: 0 }}>{userData.name || "Patient"}</h3>
+            <p style={{ margin: "4px 0 0", color: "var(--text-soft)" }}>{userData.email}</p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSave}>
+          <div className="form-grid">
+            <div className="form-field">
+              <label className="form-label">Full Name</label>
+              <input
+                className="input"
+                type="text"
+                name="name"
+                value={userData.name || ""}
+                disabled={!editing}
+                onChange={handleChange}
+                required
+              />
+            </div>
+
+            <div className="form-field">
+              <label className="form-label">Email</label>
+              <input
+                className="input"
+                type="email"
+                name="email"
+                value={userData.email || ""}
+                disabled={!editing}
+                onChange={handleChange}
+                required
+              />
+            </div>
+
+            <div className="form-field">
+              <label className="form-label">Phone</label>
+              <input
+                className="input"
+                type="text"
+                name="phone"
+                value={userData.phone || ""}
+                disabled={!editing}
+                onChange={handleChange}
+                placeholder="+91 9876543210"
+                required
+              />
+            </div>
+
+            <div className="form-field">
+              <label className="form-label">Date of Birth</label>
+              <input
+                className="input"
+                type="date"
+                name="dob"
+                value={userData.dob || ""}
+                disabled={!editing}
+                onChange={handleChange}
+                required
+              />
+            </div>
+
+            <div className="form-field">
+              <label className="form-label">Gender</label>
+              <select
+                className="select"
+                name="gender"
+                value={userData.gender || ""}
+                disabled={!editing}
+                onChange={handleChange}
+                required
+              >
+                <option value="">Select gender</option>
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div className="form-field">
+              <label className="form-label">Address</label>
+              <input
+                className="input"
+                type="text"
+                name="address"
+                value={userData.address || ""}
+                disabled={!editing}
+                onChange={handleChange}
+                placeholder="Street, City, State"
+                required
+              />
+            </div>
+          </div>
+
+          {editing && (
+            <div className="actions-row" style={{ marginTop: 10 }}>
+              <button type="submit" className="btn btn-primary">
+                <Save size={16} /> Save Changes
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setEditing(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+        </form>
       </div>
     </div>
   );

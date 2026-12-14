@@ -1,8 +1,10 @@
 {
   "name": "appointment-backend",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "server.js",
   "scripts": {
+    "start": "node server.js",
+    "migrate": "node migrations/runMigrations.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
@@ -12,12 +14,16 @@
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
+    "dotenv": "^16.5.0",
     "express": "^4.21.2",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.2",
     "mysql2": "^3.14.0",
     "natural": "^8.0.1",
     "node-cron": "^3.0.3",
     "nodemailer": "^6.10.0",
+    "pg": "^8.15.0",
     "sequelize": "^6.37.5",
     "stripe": "^18.0.0"
   }

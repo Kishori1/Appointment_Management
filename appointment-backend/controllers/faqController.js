@@ -1,34 +1,45 @@
-const db = require('../db');
-const natural = require('natural');
-const tokenizer = new natural.WordTokenizer();
+const natural = require("natural");
+const Faq = require("../models/Faq");
+const { AppError, asyncHandler } = require("../middleware/errorHandler");
 
-exports.getAnswer = async (req, res) => {
-  const userQuestion = req.body.question;
-  try {
-    const [faqs] = await db.promise().query('SELECT * FROM faqs');
-    let bestMatch = null;
-    let maxScore = 0;
-
-    faqs.forEach(faq => {
-      const distance = natural.JaroWinklerDistance(userQuestion.toLowerCase(), faq.question.toLowerCase());
-      if (distance > maxScore) {
-        maxScore = distance;
-        bestMatch = faq;
-      }
-    });
-
-    if (maxScore > 0.8) {
-      res.json({ answer: bestMatch.answer });
-    } else {
-      res.json({ answer: "Sorry, I couldn't find an answer to your question. Please contact support." });
-    }
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+const getAnswer = asyncHandler(async (req, res) => {
+  const userQuestion = req.body?.question;
+  if (typeof userQuestion !== "string" || !userQuestion.trim()) {
+    throw new AppError("Question is required", 400);
   }
-};
 
-exports.addFAQ = async (req, res) => {
+  const faqs = await Faq.findAll();
+  let bestMatch = null;
+  let maxScore = 0;
+
+  faqs.forEach((faq) => {
+    const distance = natural.JaroWinklerDistance(
+      userQuestion.trim().toLowerCase(),
+      faq.question.toLowerCase()
+    );
+    if (distance > maxScore) {
+      maxScore = distance;
+      bestMatch = faq;
+    }
+  });
+
+  if (bestMatch && maxScore > 0.75) {
+    return res.json({ answer: bestMatch.answer });
+  }
+
+  return res.json({
+    answer: "Sorry, I couldn't find an answer to your question. Please contact support.",
+  });
+});
+
+const addFAQ = asyncHandler(async (req, res) => {
   const { question, answer } = req.body;
-  await db.promise().query('INSERT INTO faqs (question, answer) VALUES (?, ?)', [question, answer]);
-  res.json({ message: "FAQ added successfully" });
-};
+  if (!question?.trim() || !answer?.trim()) {
+    throw new AppError("Question and answer are required", 400);
+  }
+
+  const created = await Faq.create(question.trim(), answer.trim());
+  res.status(201).json({ message: "FAQ added successfully", faq: created });
+});
+
+module.exports = { getAnswer, addFAQ };

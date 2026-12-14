@@ -1,11 +1,13 @@
 const express = require("express");
+const verifyToken = require("../middleware/verifyToken");
+const { validateProfileUpdate } = require("../validators/validateRequest");
+const { getUserProfile, updateUserProfile } = require("../controllers/userController");
+
 const router = express.Router();
-const {
-  getUserProfile,
-  updateUserProfile
-} = require("../controllers/userController");
+
+router.use(verifyToken);
 
 router.get("/profile", getUserProfile);
-router.put("/profile", updateUserProfile);
+router.put("/profile", validateProfileUpdate, updateUserProfile);
 
 module.exports = router;

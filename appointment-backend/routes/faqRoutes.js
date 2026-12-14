@@ -1,8 +1,11 @@
-const express = require('express');
-const router = express.Router();
-const faqController = require('../controllers/faqController');
+const express = require("express");
+const verifyToken = require("../middleware/verifyToken");
+const requireRole = require("../middleware/requireRole");
+const faqController = require("../controllers/faqController");
 
-router.post('/get-answer', faqController.getAnswer);
-router.post('/add-faq', faqController.addFAQ);
+const router = express.Router();
+
+router.post("/get-answer", faqController.getAnswer);
+router.post("/add-faq", verifyToken, requireRole("admin"), faqController.addFAQ);
 
 module.exports = router;

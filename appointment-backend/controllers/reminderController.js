@@ -1,22 +1,33 @@
+const Appointment = require("../models/Appointment");
 const sendEmailReminder = require("../services/emailService");
-const db = require("../db");
+const { AppError, asyncHandler } = require("../middleware/errorHandler");
+const { isPositiveInt } = require("../validators/validateRequest");
 
-// Send Reminder Manually
-const sendReminder = async (req, res) => {
+const sendReminder = asyncHandler(async (req, res) => {
   const { id } = req.body;
+  if (!isPositiveInt(id)) {
+    throw new AppError("Valid numeric appointment id is required", 400);
+  }
 
-  db.query("SELECT * FROM appointments WHERE id = ?", [id], async (err, results) => {
-    if (err) return res.status(500).json({ error: "Database error" });
-    if (results.length === 0) return res.status(404).json({ error: "Appointment not found" });
+  const appointment = await Appointment.findById(id);
+  if (!appointment) {
+    throw new AppError("Appointment not found", 404);
+  }
 
-    const appointment = results[0];
-    try {
-      await sendEmailReminder(appointment.email, appointment.name, appointment.date, appointment.time);
-      res.status(200).json({ message: "Reminder Email Sent Successfully!" });
-    } catch (error) {
-      res.status(500).json({ error: "Error sending reminder email" });
-    }
-  });
-};
+  const sent = await sendEmailReminder(
+    appointment.email,
+    appointment.name,
+    appointment.date,
+    appointment.time,
+    appointment.doctor_name
+  );
+
+  if (!sent) {
+    throw new AppError("Email service is not configured or failed to send", 502);
+  }
+
+  await Appointment.markReminderSent(appointment.id);
+  res.status(200).json({ message: "Reminder Email Sent Successfully!" });
+});
 
 module.exports = { sendReminder };

@@ -1,367 +1,426 @@
-
 import React, { useEffect, useState } from "react";
-import axios from "axios";
-import '../App.css';
+import { Bell, CalendarCheck, Plus, Search, Users, XCircle } from "lucide-react";
+import api from "../api/client";
+import "../App.css";
 
+const badgeClass = (status) => `badge badge-${(status || "pending").toLowerCase()}`;
 
 const AdminDashboard = () => {
   const [appointments, setAppointments] = useState([]);
   const [users, setUsers] = useState([]);
-  const [selectedView, setSelectedView] = useState(null);
+  const [doctors, setDoctors] = useState([]);
+  const [selectedView, setSelectedView] = useState("appointments");
+  const [search, setSearch] = useState("");
+  const [feedback, setFeedback] = useState({ type: "", message: "" });
+  const [showDoctorModal, setShowDoctorModal] = useState(false);
+  const [doctorForm, setDoctorForm] = useState({
+    name: "",
+    specialty: "",
+    experience: "",
+    consultation_fee: 2000,
+    slot_duration_minutes: 30,
+  });
 
   useEffect(() => {
-    fetchAppointments();
-    fetchUsers();
+    fetchAll();
   }, []);
 
-  const fetchAppointments = async () => {
+  const fetchAll = async () => {
     try {
-      const response = await axios.get("http://localhost:5000/api/appointments");
-      setAppointments(response.data);
+      const [apptRes, userRes, docRes] = await Promise.all([
+        api.get("/admin/appointments"),
+        api.get("/admin/users"),
+        api.get("/doctors"),
+      ]);
+      setAppointments(apptRes.data);
+      setUsers(userRes.data);
+      setDoctors(docRes.data);
     } catch (error) {
-      console.error("Error fetching appointments:", error);
-    }
-  };
-
-  const fetchUsers = async () => {
-    try {
-      const response = await axios.get("http://localhost:5000/api/admin/users");
-      setUsers(response.data);
-    } catch (error) {
-      console.error("Error fetching users:", error);
+      setFeedback({
+        type: "error",
+        message: error.response?.data?.error || "Failed to load admin data",
+      });
     }
   };
 
   const sendReminder = async (appointmentId) => {
+    setFeedback({ type: "", message: "" });
     try {
-      await axios.post("http://localhost:5000/api/send-reminder", { id: appointmentId });
-      alert("Reminder Sent Successfully!");
+      await api.post("/send-reminder", { id: appointmentId });
+      setFeedback({ type: "success", message: "Reminder email sent!" });
+      fetchAll();
     } catch (error) {
-      alert("Failed to send reminder");
-      console.error("Error sending reminder:", error);
+      setFeedback({
+        type: "error",
+        message: error.response?.data?.error || "Failed to send reminder",
+      });
     }
   };
 
   const updateStatus = async (appointmentId, status) => {
+    setFeedback({ type: "", message: "" });
     try {
-      const response = await fetch(`http://localhost:5000/api/appointments/${appointmentId}/status`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to update appointment status");
-      }
-
-      alert("Appointment updated successfully!");
-      fetchAppointments();
+      await api.put(`/appointments/${appointmentId}/status`, { status });
+      setFeedback({ type: "success", message: `Appointment marked ${status}.` });
+      fetchAll();
     } catch (error) {
-      alert(error.message);
+      setFeedback({
+        type: "error",
+        message: error.response?.data?.error || "Failed to update appointment status",
+      });
     }
   };
 
+  const handleAddDoctor = async (e) => {
+    e.preventDefault();
+    setFeedback({ type: "", message: "" });
+    try {
+      await api.post("/admin/doctors", {
+        ...doctorForm,
+        consultation_fee: Number(doctorForm.consultation_fee),
+        slot_duration_minutes: Number(doctorForm.slot_duration_minutes),
+      });
+      setShowDoctorModal(false);
+      setDoctorForm({
+        name: "",
+        specialty: "",
+        experience: "",
+        consultation_fee: 2000,
+        slot_duration_minutes: 30,
+      });
+      setFeedback({ type: "success", message: "Doctor added with default schedule." });
+      fetchAll();
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        message: error.response?.data?.error || "Failed to add doctor",
+      });
+    }
+  };
+
+  const queryLower = search.trim().toLowerCase();
+  const filteredAppointments = appointments.filter(
+    (a) =>
+      !queryLower ||
+      a.name?.toLowerCase().includes(queryLower) ||
+      a.email?.toLowerCase().includes(queryLower) ||
+      a.doctor_name?.toLowerCase().includes(queryLower)
+  );
+  const filteredUsers = users.filter(
+    (u) =>
+      !queryLower ||
+      u.name?.toLowerCase().includes(queryLower) ||
+      u.email?.toLowerCase().includes(queryLower) ||
+      u.role?.toLowerCase().includes(queryLower)
+  );
+
+  const pendingCount = appointments.filter((a) => a.status === "Pending").length;
+  const paidRevenueDollars = appointments
+    .filter((a) => a.payment_status === "paid")
+    .reduce((sum, a) => sum + Number(a.amount || 2000) / 100, 0);
+
   return (
-    <div className="dashboard-container">
-      <h2 className="dashboard-title">Admin Dashboard</h2>
-
-      <div className="card-container">
-        <div
-          className={`card-box ${selectedView === "users" ? "active" : ""}`}
-          onClick={() => setSelectedView("users")}
-        >
-          All Users
+    <div className="page-container">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Admin Operations Console</h1>
+          <p className="page-subtitle">
+            Monitor clinic bookings, manage users & specialists, and dispatch reminders.
+          </p>
         </div>
+        <button className="btn btn-primary" onClick={() => setShowDoctorModal(true)}>
+          <Plus size={16} /> Add Specialist
+        </button>
+      </div>
 
-        <div
-          className={`card-box ${selectedView === "appointments" ? "active" : ""}`}
-          onClick={() => setSelectedView("appointments")}
-        >
-          All Appointments
+      <div className="kpi-grid">
+        <div className="kpi-card">
+          <div className="kpi-label">Total Appointments</div>
+          <div className="kpi-value">{appointments.length}</div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-label">Pending Approval</div>
+          <div className="kpi-value">{pendingCount}</div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-label">Registered Accounts</div>
+          <div className="kpi-value">{users.length}</div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-label">Paid Revenue</div>
+          <div className="kpi-value">${paidRevenueDollars.toFixed(2)}</div>
         </div>
       </div>
 
-      {selectedView === "users" && (
-        <>
-          <h3>All Users</h3>
-          <table border="1" cellPadding="5" cellSpacing="0">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Phone</th>
-                <th>Address</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((user) => (
-                <tr key={user.id}>
-                  <td>{user.id}</td>
-                  <td>{user.name || "Unknown"}</td>
-                  <td>{user.email}</td>
-                  <td>{user.phone}</td>
-                  <td>{user.address}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
+      {feedback.message && (
+        <div className={`alert ${feedback.type === "error" ? "alert-error" : "alert-success"}`}>
+          {feedback.message}
+        </div>
       )}
 
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 12,
+          marginBottom: 18,
+        }}
+      >
+        <div className="tabs" style={{ marginBottom: 0, borderBottom: "none", paddingBottom: 0 }}>
+          <button
+            className={`tab-btn ${selectedView === "appointments" ? "active" : ""}`}
+            onClick={() => setSelectedView("appointments")}
+          >
+            <CalendarCheck size={15} style={{ marginRight: 6 }} /> Appointments ({appointments.length})
+          </button>
+          <button
+            className={`tab-btn ${selectedView === "users" ? "active" : ""}`}
+            onClick={() => setSelectedView("users")}
+          >
+            <Users size={15} style={{ marginRight: 6 }} /> Users ({users.length})
+          </button>
+          <button
+            className={`tab-btn ${selectedView === "doctors" ? "active" : ""}`}
+            onClick={() => setSelectedView("doctors")}
+          >
+            Specialists ({doctors.length})
+          </button>
+        </div>
+
+        <div style={{ position: "relative", minWidth: 240 }}>
+          <Search
+            size={15}
+            style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--text-soft)" }}
+          />
+          <input
+            className="input"
+            style={{ paddingLeft: 32 }}
+            type="text"
+            placeholder="Search name, email, doctor..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      </div>
+
       {selectedView === "appointments" && (
-        <>
-          <h3>All Appointments</h3>
-          <table border="1" cellPadding="5" cellSpacing="0">
-            <thead>
-              <tr>
-                <th>User</th>
-                <th>Email</th>
-                <th>Date</th>
-                <th>Time</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {appointments.map((appt) => (
-                <tr key={appt.id}>
-                  <td>{appt.name || "Unknown"}</td>
-                  <td>{appt.email}</td>
-                  <td>{appt.date}</td>
-                  <td>{appt.time}</td>
-                  <td>{appt.status}</td>
-                  <td>
-                    <button onClick={() => updateStatus(appt.id, "Approved")}>Approve</button>
-                    <button onClick={() => updateStatus(appt.id, "Cancelled")}>Cancel</button>
-                    <button onClick={() => sendReminder(appt.id)}>Send Reminder</button>
-                  </td>
+        <div className="card">
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Specialist</th>
+                  <th>Date & Time</th>
+                  <th>Status</th>
+                  <th>Payment</th>
+                  <th>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
+              </thead>
+              <tbody>
+                {filteredAppointments.map((appt) => (
+                  <tr key={appt.id}>
+                    <td>
+                      <strong>{appt.name || "Unknown"}</strong>
+                      <div style={{ fontSize: "0.8rem", color: "var(--text-soft)" }}>{appt.email}</div>
+                    </td>
+                    <td>{appt.doctor_name || "—"}</td>
+                    <td>
+                      {appt.date} · {appt.time}
+                    </td>
+                    <td>
+                      <span className={badgeClass(appt.status)}>{appt.status}</span>
+                    </td>
+                    <td>
+                      <span className={badgeClass(appt.payment_status || "unpaid")}>
+                        {appt.payment_status || "unpaid"}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="actions-row">
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => updateStatus(appt.id, "Approved")}
+                        >
+                          Approve
+                        </button>
+                        <button
+                          className="btn btn-danger btn-sm"
+                          onClick={() => updateStatus(appt.id, "Cancelled")}
+                        >
+                          <XCircle size={13} /> Cancel
+                        </button>
+                        <button
+                          className="btn btn-primary btn-sm"
+                          onClick={() => sendReminder(appt.id)}
+                        >
+                          <Bell size={13} /> Remind
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {selectedView === "users" && (
+        <div className="card">
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Phone</th>
+                  <th>Address</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredUsers.map((user) => (
+                  <tr key={user.id}>
+                    <td>#{user.id}</td>
+                    <td>
+                      <strong>{user.name || "Unknown"}</strong>
+                    </td>
+                    <td>{user.email}</td>
+                    <td>
+                      <span className="role-pill">{user.role}</span>
+                    </td>
+                    <td>{user.phone || "—"}</td>
+                    <td>{user.address || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {selectedView === "doctors" && (
+        <div className="card">
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Specialty</th>
+                  <th>Experience</th>
+                  <th>Fee</th>
+                  <th>Slot Duration</th>
+                </tr>
+              </thead>
+              <tbody>
+                {doctors.map((doc) => (
+                  <tr key={doc.id}>
+                    <td>#{doc.id}</td>
+                    <td>
+                      <strong>{doc.name}</strong>
+                    </td>
+                    <td>{doc.specialty}</td>
+                    <td>{doc.experience}</td>
+                    <td>${((doc.consultation_fee || 2000) / 100).toFixed(2)}</td>
+                    <td>{doc.slot_duration_minutes || 30} mins</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {showDoctorModal && (
+        <div className="modal-backdrop">
+          <div className="modal-card">
+            <h3 style={{ marginTop: 0 }}>Add New Specialist</h3>
+            <form onSubmit={handleAddDoctor}>
+              <div className="form-field">
+                <label className="form-label">Doctor Name</label>
+                <input
+                  className="input"
+                  type="text"
+                  value={doctorForm.name}
+                  onChange={(e) => setDoctorForm({ ...doctorForm, name: e.target.value })}
+                  placeholder="Dr. Priya Sharma"
+                  required
+                />
+              </div>
+              <div className="form-field">
+                <label className="form-label">Specialty</label>
+                <input
+                  className="input"
+                  type="text"
+                  value={doctorForm.specialty}
+                  onChange={(e) => setDoctorForm({ ...doctorForm, specialty: e.target.value })}
+                  placeholder="Pediatrician"
+                  required
+                />
+              </div>
+              <div className="form-field">
+                <label className="form-label">Experience</label>
+                <input
+                  className="input"
+                  type="text"
+                  value={doctorForm.experience}
+                  onChange={(e) => setDoctorForm({ ...doctorForm, experience: e.target.value })}
+                  placeholder="9 years - Child Health"
+                />
+              </div>
+              <div className="form-grid">
+                <div className="form-field">
+                  <label className="form-label">Fee (cents USD)</label>
+                  <input
+                    className="input"
+                    type="number"
+                    min={100}
+                    step={100}
+                    value={doctorForm.consultation_fee}
+                    onChange={(e) =>
+                      setDoctorForm({ ...doctorForm, consultation_fee: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="form-field">
+                  <label className="form-label">Slot Minutes</label>
+                  <select
+                    className="select"
+                    value={doctorForm.slot_duration_minutes}
+                    onChange={(e) =>
+                      setDoctorForm({ ...doctorForm, slot_duration_minutes: e.target.value })
+                    }
+                  >
+                    <option value={15}>15</option>
+                    <option value={30}>30</option>
+                    <option value={45}>45</option>
+                    <option value={60}>60</option>
+                  </select>
+                </div>
+              </div>
+              <div className="actions-row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowDoctorModal(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  Save Specialist
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );
 };
 
 export default AdminDashboard;
-
-
-
-
-// import React, { useEffect, useState } from "react";
-// import axios from "axios";
-
-// const AdminDashboard = () => {
-//   const [appointments, setAppointments] = useState([]);
-//   const [users, setUsers] = useState([]);
-
-//   useEffect(() => {
-//     fetchAppointments();
-//     fetchUsers();
-//   }, []);
-
-//   const fetchAppointments = async () => {
-//     try {
-//       const response = await axios.get("http://localhost:5000/api/appointments");
-//       setAppointments(response.data);
-//     } catch (error) {
-//       console.error("Error fetching appointments:", error);
-//     }
-//   };
-
-//   const fetchUsers = async () => {
-//     try {
-//       const response = await axios.get("http://localhost:5000/api/admin/users");  // Updated URL
-//       console.log("Users Data:", response.data);
-//       setUsers(response.data);
-//     } catch (error) {
-//       console.error("Error fetching users:", error);
-//     }
-//   };
-
-//   const sendReminder = async (appointmentId) => {
-//     try {
-//       await axios.post("http://localhost:5000/api/send-reminder", { id: appointmentId });
-//       alert("Reminder Sent Successfully!");
-//     } catch (error) {
-//       alert("Failed to send reminder");
-//       console.error("Error sending reminder:", error);
-//     }
-//   };
-
-//   const updateStatus = async (appointmentId, status) => {
-//     try {
-//       const response = await fetch(`http://localhost:5000/api/appointments/${appointmentId}/status`, {
-//         method: "PUT",
-//         headers: { "Content-Type": "application/json" },
-//         body: JSON.stringify({ status }),
-//       });
-
-//       if (!response.ok) {
-//         throw new Error("Failed to update appointment status");
-//       }
-
-//       alert("Appointment updated successfully!");
-//       fetchAppointments(); // Refresh data
-//     } catch (error) {
-//       alert(error.message);
-//     }
-//   };
-
-//   return (
-//     <div style={{ padding: "20px" }}>
-//       <h2>Admin Dashboard</h2>
-
-//       {/* Users Section */}
-//       <h3>All Users</h3>
-//       <table border="1" cellPadding="5" cellSpacing="0">
-//         <thead>
-//           <tr>
-//             <th>ID</th>
-//             <th>Name</th>
-//             <th>Email</th>
-//             <th>Phone</th>
-//             <th>Address</th>
-//           </tr>
-//         </thead>
-//         <tbody>
-//           {users.map((user) => (
-//             <tr key={user.id}>
-//               <td>{user.id}</td>
-//               <td>{user.name || "Unknown"}</td>
-//               <td>{user.email}</td>
-//               <td>{user.phone}</td>
-//               <td>{user.address}</td>
-//             </tr>
-//           ))}
-//         </tbody>
-//       </table>
-
-//       {/* Appointments Section */}
-//       <h3 style={{ marginTop: "40px" }}>All Appointments</h3>
-//       <table border="1" cellPadding="5" cellSpacing="0">
-//         <thead>
-//           <tr>
-//             <th>User</th>
-//             <th>Email</th>
-//             <th>Date</th>
-//             <th>Time</th>
-//             <th>Status</th>
-//             <th>Action</th>
-//           </tr>
-//         </thead>
-//         <tbody>
-//           {appointments.map((appt) => (
-//             <tr key={appt.id}>
-//               <td>{appt.name || "Unknown"}</td>
-//               <td>{appt.email}</td>
-//               <td>{appt.date}</td>
-//               <td>{appt.time}</td>
-//               <td>{appt.status}</td>
-//               <td>
-//                 <button onClick={() => updateStatus(appt.id, "Approved")}>Approve</button>
-//                 <button onClick={() => updateStatus(appt.id, "Cancelled")}>Cancel</button>
-//                 <button onClick={() => sendReminder(appt.id)}>Send Reminder</button>
-//               </td>
-//             </tr>
-//           ))}
-//         </tbody>
-//       </table>
-//     </div>
-//   );
-// };
-
-// export default AdminDashboard;
-
-
-
-// import React, { useEffect, useState } from "react";
-// import axios from "axios";
-
-// const AdminDashboard = () => {
-//   const [appointments, setAppointments] = useState([]);
-
-//   useEffect(() => {
-//     fetchAppointments();
-//   }, []);
-
-//   const fetchAppointments = async () => {
-//     try {
-//       const response = await axios.get("http://localhost:5000/api/appointments");
-//       console.log("Appointments Data:", response.data); 
-//       setAppointments(response.data);
-//     } catch (error) {
-//       console.error("Error fetching appointments:", error);
-//     }
-//   };
-
-//   const sendReminder = async (appointmentId) => {
-//     try {
-//       await axios.post("http://localhost:5000/api/send-reminder", { id: appointmentId });
-//       alert("Reminder Sent Successfully!");
-//     } catch (error) {
-//       alert("Failed to send reminder");
-//       console.error("Error sending reminder:", error);
-//     }
-//   };
-
-//   const updateStatus = async (appointmentId, status) => {
-//     try {
-//       const response = await fetch(`http://localhost:5000/api/appointments/${appointmentId}/status`, {
-//           method: "PUT",
-//           headers: { "Content-Type": "application/json" },
-//           body: JSON.stringify({ status }),
-//       });
-
-//       if (!response.ok) {
-//           throw new Error("Failed to update appointment status");
-//       }
-
-//       alert("Appointment updated successfully!");
-//   } catch (error) {
-//       alert(error.message);
-//   }
-//   };
-
-//   return (
-//     <div>
-//       <h2>Admin Dashboard</h2>
-//       <table border="1">
-//         <thead>
-//           <tr>
-//             <th>User</th>
-//             <th>Email</th>
-//             <th>Date</th>
-//             <th>Time</th>
-//             <th>Status</th>
-//             {/* <th>Payment Status</th> */}
-//             <th>Action</th>
-//           </tr>
-//         </thead>
-//         <tbody>
-//           {appointments.map((appt) => (
-//             <tr key={appt.id}>
-//               <td>{appt.name || "Unknown"}</td>
-//               <td>{appt.email}</td>
-//               <td>{appt.date}</td>
-//               <td>{appt.time}</td>
-//               <td>{appt.status}</td>
-//               <td>
-//                 <button onClick={() => updateStatus(appt.id, "Approved")}>
-//                   Approve
-//                 </button>
-//                 <button onClick={() => updateStatus(appt.id, "Cancelled")}>
-//                   Cancel
-//                 </button>
-//                 <button onClick={() => sendReminder(appt.id)}>Send Reminder</button>
-//               </td>
-//             </tr>
-//           ))}
-//         </tbody>
-//       </table>
-//     </div>
-//   );
-// };

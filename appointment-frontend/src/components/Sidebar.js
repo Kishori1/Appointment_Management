@@ -1,99 +1,54 @@
-import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import profileIcon from "../image.png"; // ✅ your profile image path
+import React from "react";
+import { Link, useLocation } from "react-router-dom";
+import { CalendarDays, CreditCard, History, LogOut, User } from "lucide-react";
+import profileIcon from "../image.png";
 
-const Sidebar = ({ onLogout }) => {
-  const [userName, setUserName] = useState("User");
+const Sidebar = ({ userName, onLogout, mobileOpen }) => {
+  const location = useLocation();
+  const displayName = userName || localStorage.getItem("userName") || "Patient";
+  const email = localStorage.getItem("email") || "";
 
-  useEffect(() => {
-    const storedName = localStorage.getItem("userName");
-    console.log("🧾 Stored Username:", storedName); // ✅ Add this line
-    if (storedName) {
-      setUserName(storedName);
-    }
-  }, []);
+  const navClass = (path) =>
+    location.pathname === path ? "sidebar-link active" : "sidebar-link";
 
   return (
-    <div className="sidebar">
+    <aside className={`sidebar ${mobileOpen ? "mobile-open" : ""}`}>
       <div className="sidebar-profile">
-        <img
-          src={profileIcon}
-          alt="Profile"
-          className="profile-pic"
-          style={{ width: "80px", height: "80px", borderRadius: "50%" }}
-        />
-        <h3>{userName}</h3>
+        <img src={profileIcon} alt="Profile" className="sidebar-avatar" />
+        <div>
+          <p className="sidebar-name">{displayName}</p>
+          <p className="sidebar-sub">{email}</p>
+        </div>
       </div>
+
       <ul className="sidebar-links">
-      <li><Link to="/profile">Profile</Link></li> 
-
-        <li><Link to="/payment">Payment History</Link></li>
-        <li><Link to="/appointment-history">Appointment History</Link></li>
-
-        <li><button onClick={onLogout}>Logout</button></li>
+        <li>
+          <Link to="/appointments" className={navClass("/appointments")}>
+            <CalendarDays size={17} /> Book & Manage
+          </Link>
+        </li>
+        <li>
+          <Link to="/appointment-history" className={navClass("/appointment-history")}>
+            <History size={17} /> Visit History
+          </Link>
+        </li>
+        <li>
+          <Link to="/payment" className={navClass("/payment")}>
+            <CreditCard size={17} /> Payments
+          </Link>
+        </li>
+        <li>
+          <Link to="/profile" className={navClass("/profile")}>
+            <User size={17} /> My Profile
+          </Link>
+        </li>
       </ul>
-    </div>
+
+      <button onClick={onLogout} className="sidebar-logout">
+        <LogOut size={17} /> Sign Out
+      </button>
+    </aside>
   );
 };
 
-
 export default Sidebar;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// import React from "react";
-// import { Link } from "react-router-dom";
-// import "../App.css";
-
-// const Sidebar = ({ userName, onLogout }) => {
-//   return (
-//     <div className="sidebar">
-//       <div className="sidebar-header">
-//         <h3>Welcome</h3>
-//         <p>{userName || "User"}</p>
-//       </div>
-//       <ul className="sidebar-nav">
-//         <li><Link to="/appointments">Appointments</Link></li>
-//         <li><Link to="/payment">Payments</Link></li>
-//         <li><button className="logout-btn" onClick={onLogout}>Logout</button></li>
-//       </ul>
-//     </div>
-//   );
-// };
-
-// export default Sidebar;
-
-
