@@ -12,7 +12,7 @@ const Appointment = ({ token }) => {
   const [appointments, setAppointments] = useState([]);
   const [doctors, setDoctors] = useState([]);
   const [name, setName] = useState(localStorage.getItem("userName") || "");
-  const [email, setEmail] = useState(localStorage.getItem("email") || "");
+  const email = localStorage.getItem("email") || "";
   const [selectedDoctorId, setSelectedDoctorId] = useState("");
   const [date, setDate] = useState("");
   const [selectedSlot, setSelectedSlot] = useState("");
